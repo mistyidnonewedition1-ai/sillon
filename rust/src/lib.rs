@@ -1,9 +1,17 @@
 mod engine;
+mod eq;
+mod store;
+mod subsonic;
+#[cfg(test)]
+mod subsonic_tests;
 mod import;
 mod matching;
 mod source;
 
 pub use engine::{CpalEngine, PlaybackState, PlayerEngine};
+pub use eq::set_eq_band;
+pub use store::{Library, LibraryStore};
+pub use subsonic::NavidromeClient;
 pub use import::{CsvJsonImporter, Playlist, PlaylistImporter};
 pub use matching::{best_match, TrackRef};
 pub use source::{AudioSource, FdSource, LocalFileSource};
@@ -17,6 +25,10 @@ pub enum CoreError {
     Import(String),
     #[error("audio: {0}")]
     Audio(String),
+    #[error("réseau : {0}")]
+    Network(String),
+    #[error("stockage : {0}")]
+    Storage(String),
 }
 
 #[uniffi::export]

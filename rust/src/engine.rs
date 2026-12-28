@@ -179,16 +179,19 @@ fn open_output(s: &Arc<Shared>, rate: u32) -> Result<(cpal::Stream, rtrb::Produc
         sample_rate: rate,
         buffer_size: cpal::BufferSize::Default,
     };
+    let mut eq = crate::eq::Equalizer::new(rate);
     let stream = device.build_output_stream(
         config,
         move |out: &mut [f32], _: &cpal::OutputCallbackInfo| {
             // Temps réel : ni verrou ni allocation.
             let mut frames = 0;
+            eq.update();
             for frame in out.chunks_exact_mut(2) {
                 if consumer.slots() >= 2 {
-                    for x in frame {
+                    for x in frame.iter_mut() {
                         *x = consumer.pop().unwrap_or(0.0);
                     }
+                    eq.process(frame);
                     frames += 1;
                 } else {
                     frame.fill(0.0);
