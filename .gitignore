@@ -1,0 +1,17 @@
+target/
+**/jniLibs/
+**/java/uniffi/
+**/build/
+.gradle/
+
+build/
+target/
+.gradle/
+.cxx/
+.idea/
+local.properties
+*.keystore
+*.jks
+.env
+*.apk
+discord_partner_sdk.aar

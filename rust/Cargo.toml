@@ -1,0 +1,29 @@
+[package]
+name = "musiccore"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+uniffi = { version = "0.33", features = ["cli"] }
+symphonia = { version = "0.6", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "wav"] }
+symphonia-adapter-libopus = "0.3"
+cpal = "0.18"
+rtrb = "0.3"
+csv = "1.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+strsim = "0.11"
+unicode-normalization = "0.1"
+thiserror = "2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+ndk-context = "0.1"
+jni = "0.21"
