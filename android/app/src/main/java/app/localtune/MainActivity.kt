@@ -186,7 +186,10 @@ class MainActivity : Activity() {
     private fun homeScreen() {
         content.addView(button("Audius — écouter sans Spotify") { showAudius(this) })
         if (playlists.isEmpty()) {
-            content.addView(button("Synchroniser Spotify") { askClientId() })
+            val linked = SpotifySync.linked(this)
+            content.addView(button(if (linked) "Synchroniser Spotify" else "Lier Spotify") {
+                if (linked) syncNow() else askClientId()
+            })
             return
         }
         val body = column()
@@ -389,11 +392,18 @@ class MainActivity : Activity() {
     private fun settingsScreen() {
         profileCard()
         section("Compte Spotify") {
-        val connected = SpotifySync.clientId(this).isNotEmpty()
-        content.addView(button("Synchroniser Spotify") { askClientId() })
-        content.addView(button(if (connected) "Modifier le Client ID" else "Ajouter le Client ID") {
-            askClientId()
-        })
+        if (SpotifySync.linked(this)) {
+            content.addView(label("Compte : ${SpotifySync.account(this)}", 16f, Color.WHITE, true))
+            content.addView(button("Synchroniser Spotify") { syncNow() })
+            content.addView(button("Délier Spotify") {
+                AlertDialog.Builder(this).setTitle("Délier le compte ?")
+                    .setMessage("Les playlists déjà enregistrées restent sur le téléphone.")
+                    .setPositiveButton("Délier") { _, _ -> SpotifySync.unlink(this); show() }
+                    .setNegativeButton("Annuler", null).show()
+            })
+        } else {
+            content.addView(button("Lier Spotify") { askClientId() })
+        }
         content.addView(button("Importer un fichier (consultation seulement)") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2)
@@ -458,6 +468,7 @@ class MainActivity : Activity() {
             packageManager.getLaunchIntentForPackage("com.spotify.music")?.let { startActivity(it) }
                 ?: toast("Spotify n'est pas installé")
         })
+        content.addView(button("Vérifier les mises à jour") { Updater.check(this, true) })
         content.addView(button("À propos") { showAbout(this) })
         content.addView(button("Questions fréquentes") { showFaq(this) })
         content.addView(button("Revoir la présentation") { showOnboarding(this) })
@@ -762,13 +773,33 @@ class MainActivity : Activity() {
         handleRedirect(intent)
     }
 
+    private var syncing = false
+
+    /** Une seule synchronisation à la fois, pour ménager la limite de Spotify. */
+    private fun syncNow() {
+        if (syncing) return toast("Synchronisation déjà en cours")
+        syncing = true
+        toast("Synchronisation en cours…")
+        thread {
+            val result = runCatching { SpotifySync.sync(applicationContext) }
+            runOnUiThread {
+                syncing = false
+                if (isDestroyed) return@runOnUiThread
+                AlertDialog.Builder(this).setTitle("Synchronisation Spotify")
+                    .setMessage(result.getOrElse { "Échec : ${it.message}" })
+                    .setPositiveButton("OK", null).show()
+                if (result.isSuccess) refresh()
+            }
+        }
+    }
+
     private fun askClientId() {
         val input = EditText(this).apply {
             hint = "Client ID"
             setText(SpotifySync.clientId(this@MainActivity))
         }
         AlertDialog.Builder(this).setTitle("Application Spotify").setView(input)
-            .setPositiveButton("Se connecter") { _, _ ->
+            .setPositiveButton("Lier") { _, _ ->
                 val id = input.text.toString().trim()
                 if (id.isNotEmpty()) {
                     SpotifySync.saveClientId(this, id)
@@ -780,7 +811,7 @@ class MainActivity : Activity() {
     private fun handleRedirect(intent: Intent) {
         val uri = intent.data?.takeIf { it.scheme == "localtune" } ?: return
         intent.data = null
-        toast("Synchronisation en cours…")
+        toast("Liaison du compte…")
         thread {
             val result = runCatching { SpotifySync.finish(applicationContext, uri) }
             runOnUiThread {
@@ -789,9 +820,11 @@ class MainActivity : Activity() {
                     android.util.Log.e("Sillon", "Synchronisation", e)
                     "Échec : ${e.javaClass.simpleName}\n${e.message}"
                 }
-                AlertDialog.Builder(this).setTitle("Synchronisation Spotify")
-                    .setMessage(message).setPositiveButton("OK", null).show()
-                if (result.isSuccess) refresh()
+                val dialog = AlertDialog.Builder(this).setTitle("Compte Spotify")
+                    .setMessage(message).setNegativeButton("Fermer", null)
+                if (result.isSuccess) dialog.setPositiveButton("Synchroniser") { _, _ -> syncNow() }
+                dialog.show()
+                show()
             }
         }
     }

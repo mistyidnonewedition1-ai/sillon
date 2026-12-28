@@ -19,7 +19,8 @@ object SpotifySync {
     const val LIKED = "liked"
 
     private fun prefs(c: Context) = c.getSharedPreferences("spotify", Context.MODE_PRIVATE)
-    fun clientId(c: Context) = prefs(c).getString("client_id", null)?.takeIf { it.isNotBlank() } ?: "0e60b0a482734584aa8f163310063f27"
+    fun clientId(c: Context) = prefs(c).getString("client_id", null)?.takeIf { it.isNotBlank() }
+        ?: "0e60b0a482734584aa8f163310063f27"
     fun saveClientId(c: Context, id: String) = prefs(c).edit().putString("client_id", id).apply()
 
     private fun b64(bytes: ByteArray) =
@@ -44,7 +45,7 @@ object SpotifySync {
         c.startActivity(Intent(Intent.ACTION_VIEW, url))
     }
 
-    /** À appeler hors du thread principal. Renvoie un bilan. */
+    /** Lie le compte, sans rien synchroniser. À appeler hors du thread principal. */
     fun finish(c: Context, redirect: Uri): String {
         val p = prefs(c)
         val verifier = p.getString("verifier", null)
@@ -62,6 +63,37 @@ object SpotifySync {
             .appendQueryParameter("code_verifier", verifier)
             .build().encodedQuery!!
         val token = keep(c, request("https://accounts.spotify.com/api/token", null, form))
+        p.edit().remove("account").apply()
+        return "Compte lié : " + fetchAccount(c, token)
+    }
+
+    private fun fetchAccount(c: Context, token: String): String {
+        val name = try {
+            request("https://api.spotify.com/v1/me", token).optString("display_name")
+        } catch (e: HttpError) {
+            if (e.code == 403) error("Compte non autorisé : ajoutez-le dans User Management")
+            ""
+        }
+        if (name.isNotEmpty()) prefs(c).edit().putString("account", name).apply()
+        return name.ifEmpty { "Spotify" }
+    }
+
+    fun linked(c: Context) = TokenStore.load(c) != null
+
+    fun account(c: Context) = prefs(c).getString("account", null) ?: "Spotify"
+
+    fun unlink(c: Context) {
+        access = ""
+        expiresAt = 0L
+        c.getSharedPreferences("token", Context.MODE_PRIVATE).edit().clear().apply()
+        prefs(c).edit().remove("account").apply()
+        pageDir(c).deleteRecursively()
+    }
+
+    /** Copie les playlists du compte lié. À appeler hors du thread principal. */
+    fun sync(c: Context): String {
+        val token = accessToken(c)
+        if (!prefs(c).contains("account")) fetchAccount(c, token)
 
         val playlists = JSONArray()
         var skipped = 0
