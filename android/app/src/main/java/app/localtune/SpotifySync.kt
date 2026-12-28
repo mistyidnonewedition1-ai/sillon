@@ -19,7 +19,7 @@ object SpotifySync {
     const val LIKED = "liked"
 
     private fun prefs(c: Context) = c.getSharedPreferences("spotify", Context.MODE_PRIVATE)
-    fun clientId(c: Context) = prefs(c).getString("client_id", "").orEmpty()
+    fun clientId(c: Context) = prefs(c).getString("client_id", null)?.takeIf { it.isNotBlank() } ?: "0e60b0a482734584aa8f163310063f27"
     fun saveClientId(c: Context, id: String) = prefs(c).edit().putString("client_id", id).apply()
 
     private fun b64(bytes: ByteArray) =
