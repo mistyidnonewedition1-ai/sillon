@@ -43,6 +43,11 @@ object SpotifyPlayer {
             override fun onConnected(r: SpotifyAppRemote) {
                 remote = r
                 r.playerApi.subscribeToPlayerState().setEventCallback { state ->
+                    // Spotify en pause ne doit pas écraser la lecture locale.
+                    if (PlaybackService.local) {
+                        if (state.isPaused) return@setEventCallback
+                        PlaybackService.local = false
+                    }
                     this@SpotifyPlayer.state = state
                     receivedAt = SystemClock.elapsedRealtime()
                     onState?.invoke()
@@ -128,11 +133,18 @@ object SpotifyPlayer {
             .setErrorCallback { error -> toast(c, "Spotify : ${error.message}") }
     }
 
-    fun control(c: Context, action: String) = connected(c) {
+    fun control(c: Context, action: String) {
+        // Lecture locale en cours : les boutons pilotent Sillon, pas Spotify.
+        if (PlaybackService.local) {
+            c.startService(android.content.Intent(c, PlaybackService::class.java).setAction(action))
+            return
+        }
+        connected(c) {
         when (action) {
             PlaybackService.NEXT -> it.playerApi.skipNext()
             PlaybackService.PREVIOUS -> it.playerApi.skipPrevious()
             else -> if (PlaybackService.playing) it.playerApi.pause() else it.playerApi.resume()
+        }
         }
     }
 }

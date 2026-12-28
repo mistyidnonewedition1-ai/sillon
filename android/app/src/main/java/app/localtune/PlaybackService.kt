@@ -17,7 +17,7 @@ class PlaybackService : Service() {
         const val PLAY_QUEUE = "play_queue"
         const val TOGGLE = "toggle"
         const val NEXT = "next"
-        const val STOP = "stop"; const val PREVIOUS = "previous"; @Volatile var playing = false; var now = ""; var onChange: (() -> Unit)? = null
+        const val STOP = "stop"; @Volatile var local = false; const val PREVIOUS = "previous"; @Volatile var playing = false; var now = ""; var onChange: (() -> Unit)? = null
     }
 
     private lateinit var player: Player
@@ -89,6 +89,7 @@ class PlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             PLAY_QUEUE -> {
+                local = true
                 queue = intent.getLongArrayExtra("ids") ?: longArrayOf()
                 index = 0
                 publish(true) // startForeground AVANT de demander le focus
@@ -117,6 +118,7 @@ class PlaybackService : Service() {
             player.loadFd(contentResolver.openFileDescriptor(uri, "r")!!.detachFd(), extension)
             wakeLock.acquire(3 * 60 * 60 * 1000L)
             publish(true)
+            History.record(applicationContext, title, artist)
         }.onFailure { next() }
     }
 
@@ -169,7 +171,7 @@ class PlaybackService : Service() {
         else startForeground(1, notification)
     }
 
-    private fun shutdown() { playing = false; now = ""; onChange?.invoke()
+    private fun shutdown() { local = false; playing = false; now = ""; onChange?.invoke()
         player.stop()
         audio.abandonAudioFocusRequest(focus)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -181,6 +183,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        local = false
         handler.removeCallbacks(ticker)
         unregisterReceiver(noisy)
         player.stop()

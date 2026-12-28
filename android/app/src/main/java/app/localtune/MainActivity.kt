@@ -183,7 +183,20 @@ class MainActivity : Activity() {
         tracks(order.map { playlist to it })
     }
 
+    private fun openLocalFiles() {
+        val permission = if (android.os.Build.VERSION.SDK_INT >= 33)
+            android.Manifest.permission.READ_MEDIA_AUDIO
+            else android.Manifest.permission.READ_EXTERNAL_STORAGE
+        if (checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            LocalFilesDialog(this).show()
+        } else {
+            requestPermissions(arrayOf(permission), 7)
+            toast("Autorisez l'accès à la musique, puis retouchez Mes fichiers")
+        }
+    }
+
     private fun homeScreen() {
+        content.addView(button("Mes fichiers") { openLocalFiles() })
         content.addView(button("Audius — écouter sans Spotify") { showAudius(this) })
         if (playlists.isEmpty()) {
             val linked = SpotifySync.linked(this)
@@ -623,7 +636,10 @@ class MainActivity : Activity() {
         background = glass(26)
         setPadding(dp(14), dp(4), dp(6), dp(4))
         val now = label("", 13f, Color.WHITE, true)
-        val openPlayer = View.OnClickListener { PlayerDialog(this@MainActivity).show() }
+        val openPlayer = View.OnClickListener {
+            if (PlaybackService.local) LocalFilesDialog(this@MainActivity).show()
+            else PlayerDialog(this@MainActivity).show()
+        }
         setOnClickListener(openPlayer)
         now.setOnClickListener(openPlayer)
         val toggle = media("play", PlaybackService.TOGGLE)
