@@ -58,7 +58,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("ui", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState); Updater.check(this)
         actionBar?.hide()
         Eq.listen(applicationContext)
         applyStyle()
@@ -397,6 +397,13 @@ class MainActivity : Activity() {
         content.addView(button("Importer un fichier (consultation seulement)") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2)
+        })
+        content.addView(button("Supprimer les playlists enregistrées") {
+            AlertDialog.Builder(this).setTitle("Supprimer les playlists ?")
+                .setMessage("Efface du téléphone les playlists, titres likés, fichiers importés, " +
+                    "pochettes et la progression d'une synchronisation. Rien n'est supprimé sur Spotify.")
+                .setPositiveButton("Supprimer") { _, _ -> deleteLibrary() }
+                .setNegativeButton("Annuler", null).show()
         })
         }
         section("Apparence") {
@@ -793,6 +800,16 @@ class MainActivity : Activity() {
         thread {
             runCatching(work).onFailure { e -> runOnUiThread { toast(e.message ?: "Erreur") } }
         }
+    }
+
+    private fun deleteLibrary() {
+        listOf(SpotifySync.FILE, SpotifySync.FILE + ".tmp", "import.txt")
+            .forEach { File(filesDir, it).delete() }
+        File(filesDir, "sync-pages").deleteRecursively()
+        cacheDir.listFiles()?.filter { it.name.startsWith("cover-") }?.forEach { it.delete() }
+        prefs.edit().remove("recent").apply()
+        refresh()
+        toast("Playlists supprimées du téléphone")
     }
 
     private fun refresh() {
