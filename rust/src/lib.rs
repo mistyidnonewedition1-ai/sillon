@@ -10,7 +10,7 @@ mod source;
 
 pub use engine::{CpalEngine, PlaybackState, PlayerEngine};
 pub use eq::set_eq_band;
-pub use store::{Library, LibraryStore};
+pub use store::{MusicLibrary, LibraryStore};
 pub use subsonic::NavidromeClient;
 pub use import::{CsvJsonImporter, Playlist, PlaylistImporter};
 pub use matching::{best_match, TrackRef};

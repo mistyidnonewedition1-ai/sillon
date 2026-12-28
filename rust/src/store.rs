@@ -19,16 +19,16 @@ fn key(t: &TrackRef) -> String {
 }
 
 #[derive(uniffi::Object)]
-pub struct Library(Mutex<Connection>);
+pub struct MusicLibrary(Mutex<Connection>);
 
-impl Library {
+impl MusicLibrary {
     fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
 #[uniffi::export]
-impl Library {
+impl MusicLibrary {
     #[uniffi::constructor]
     pub fn open(path: String) -> Result<Self, CoreError> {
         let c = Connection::open(path).map_err(db)?;
@@ -38,7 +38,7 @@ impl Library {
              CREATE TABLE IF NOT EXISTS match(server TEXT, key TEXT, song_id TEXT, PRIMARY KEY(server, key));",
         )
         .map_err(db)?;
-        Ok(Library(Mutex::new(c)))
+        Ok(MusicLibrary(Mutex::new(c)))
     }
     pub fn save_playlist(&self, playlist: Playlist) -> Result<(), CoreError> {
         self.save(&playlist)
@@ -48,7 +48,7 @@ impl Library {
     }
 }
 
-impl LibraryStore for Library {
+impl LibraryStore for MusicLibrary {
     fn save(&self, p: &Playlist) -> Result<(), CoreError> {
         let mut c = self.conn();
         let tx = c.transaction().map_err(db)?;

@@ -1,5 +1,5 @@
 //! Client Navidrome / OpenSubsonic (API 1.16.1). Appels bloquants.
-use crate::{best_match, CoreError, Library, LibraryStore, TrackRef};
+use crate::{best_match, CoreError, MusicLibrary, LibraryStore, TrackRef};
 use serde_json::Value;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -105,7 +105,7 @@ impl NavidromeClient {
     }
 
     /// song_id d'une piste importée, depuis le cache ou par recherche.
-    pub fn resolve(&self, library: &Library, track: TrackRef) -> Result<Option<String>, CoreError> {
+    pub fn resolve(&self, library: &MusicLibrary, track: TrackRef) -> Result<Option<String>, CoreError> {
         if let Some(id) = library.cached(&self.base, &track)? {
             return Ok(Some(id));
         }

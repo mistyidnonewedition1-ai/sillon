@@ -1,4 +1,4 @@
-use crate::{Library, LibraryStore, NavidromeClient, Playlist, TrackRef};
+use crate::{MusicLibrary, LibraryStore, NavidromeClient, Playlist, TrackRef};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 
@@ -19,7 +19,7 @@ fn cle_api_correspondance_cache_et_flux() {
             write!(s, "HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
         }
     });
-    let library = Library::open(":memory:".into()).unwrap();
+    let library = MusicLibrary::open(":memory:".into()).unwrap();
     let track = TrackRef { title: "Titre".into(), artist: "A".into(), duration_ms: Some(200_000), ..Default::default() };
     library.save(&Playlist { name: "P".into(), tracks: vec![track.clone()] }).unwrap();
     assert_eq!(library.load().unwrap()[0].tracks.len(), 1);
