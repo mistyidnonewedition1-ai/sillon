@@ -20,3 +20,6 @@ navidrome/data/
 navidrome/music/
 .vercel/
 node_modules/
+
+navidrome/data/
+navidrome/music/
