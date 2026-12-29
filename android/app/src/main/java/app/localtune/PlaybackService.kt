@@ -26,6 +26,9 @@ class PlaybackService : Service() {
     private lateinit var wakeLock: PowerManager.WakeLock
     private val handler = Handler(Looper.getMainLooper())
     private var queue = longArrayOf()
+    private var paths = arrayOf<String>() // fichiers téléchargés (Navidrome)
+    private var titles = arrayOf<String>()
+    private var artists = arrayOf<String>()
     private var index = 0
     private var title = "LocalTune"
     private var artist = ""
@@ -90,7 +93,12 @@ class PlaybackService : Service() {
         when (intent?.action) {
             PLAY_QUEUE -> {
                 local = true
-                queue = intent.getLongArrayExtra("ids") ?: longArrayOf()
+                paths = intent.getStringArrayExtra("paths") ?: arrayOf()
+                titles = intent.getStringArrayExtra("titles") ?: arrayOf()
+                artists = intent.getStringArrayExtra("artists") ?: arrayOf()
+                queue = if (paths.isEmpty()) intent.getLongArrayExtra("ids") ?: longArrayOf()
+                    else LongArray(paths.size)
+                Eq.push(this)
                 index = 0
                 publish(true) // startForeground AVANT de demander le focus
                 playCurrent()
@@ -105,6 +113,18 @@ class PlaybackService : Service() {
     private fun playCurrent() {
         if (index !in queue.indices) return shutdown()
         if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return publish(false)
+        if (paths.isNotEmpty()) {
+            runCatching {
+                title = titles.getOrElse(index) { "" }
+                artist = artists.getOrElse(index) { "" }
+                val file = ParcelFileDescriptor.open(java.io.File(paths[index]), ParcelFileDescriptor.MODE_READ_ONLY)
+                player.loadFd(file.detachFd(), "")
+                wakeLock.acquire(3 * 60 * 60 * 1000L)
+                publish(true)
+                History.record(applicationContext, title, artist)
+            }.onFailure { next() }
+            return
+        }
         runCatching {
             val uri: Uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, queue[index])
             var extension = ""

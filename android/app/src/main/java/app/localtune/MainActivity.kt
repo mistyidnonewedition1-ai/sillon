@@ -453,6 +453,7 @@ class MainActivity : Activity() {
         }
         section("Son") {
         content.addView(button("Égaliseur") { showEqualizer(this) })
+        content.addView(button("Navidrome") { NavidromeDialog(this).show() })
         content.addView(button(SleepTimer.label()) { SleepTimer.choose(this) { show() } })
         }
         section("Historique et statistiques") {

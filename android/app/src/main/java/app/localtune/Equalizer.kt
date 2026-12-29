@@ -14,13 +14,15 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import uniffi.musiccore.setEqBand
 
 /** Égaliseur appliqué à la session audio que Spotify annonce au système. */
 object Eq {
     private var effect: Equalizer? = null
     private var listening = false
-    var status = "En attente de Spotify"
-        private set
+    private var spotifyStatus = "En attente de Spotify"
+    val status: String
+        get() = if (PlaybackService.local) "Égaliseur Sillon : lecture directe" else spotifyStatus
     var onChange: (() -> Unit)? = null
 
     private fun prefs(c: Context) = c.getSharedPreferences("eq", Context.MODE_PRIVATE)
@@ -55,14 +57,15 @@ object Eq {
     private fun attach(c: Context, session: Int) {
         effect?.release()
         effect = runCatching { Equalizer(0, session) }.getOrNull()
-        status = if (effect != null) "Session Spotify détectée" else "Ce téléphone refuse l'égaliseur"
+        spotifyStatus = if (effect != null) "Session Spotify détectée" else "Ce téléphone refuse l'égaliseur"
         apply(c)
         onChange?.invoke()
     }
 
-    fun bands() = effect?.numberOfBands?.toInt() ?: 5
+    fun bands() = if (PlaybackService.local) 5 else effect?.numberOfBands?.toInt() ?: 5
 
     fun label(band: Int): String {
+        if (PlaybackService.local) return arrayOf("60", "230", "910", "3k", "14k")[band]
         val hz = effect?.getCenterFreq(band.toShort())?.div(1000)
             ?: intArrayOf(60, 230, 910, 3600, 14000)[band]
         return if (hz >= 1000) "${hz / 1000}k" else "$hz"
@@ -81,7 +84,15 @@ object Eq {
         apply(c)
     }
 
+    /** Curseurs -1..1 vers ±12 dB pour le moteur Rust. */
+    fun push(c: Context) {
+        for (band in 0 until 5) {
+            setEqBand(band.toUByte(), if (enabled(c)) level(c, band) * 12f else 0f)
+        }
+    }
+
     private fun apply(c: Context) {
+        push(c)
         val eq = effect ?: return
         runCatching {
             val (low, high) = eq.bandLevelRange.map { it.toInt() }
@@ -90,7 +101,7 @@ object Eq {
                 eq.setBandLevel(band.toShort(), (if (v >= 0) v * high else -v * low).toInt().toShort())
             }
             eq.setEnabled(enabled(c))
-        }.onFailure { status = "Session perdue : relancez Spotify" }
+        }.onFailure { spotifyStatus = "Session perdue : relancez Spotify" }
     }
 }
 

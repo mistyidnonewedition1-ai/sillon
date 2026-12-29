@@ -142,7 +142,7 @@ object SpotifySync {
     }
 
     @Synchronized
-    private fun accessToken(c: Context): String {
+    fun accessToken(c: Context): String {
         if (access.isNotEmpty() && System.currentTimeMillis() < expiresAt) return access
         val refresh = TokenStore.load(c) ?: error("Synchronisez Spotify une fois")
         val form = Uri.Builder()

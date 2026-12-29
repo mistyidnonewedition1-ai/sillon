@@ -1,0 +1,13 @@
+services:
+  navidrome:
+    image: navidrome/navidrome:latest   # 0.65.0 minimum pour les clés API
+    container_name: navidrome
+    ports:
+      - "4533:4533"
+    restart: unless-stopped
+    environment:
+      ND_SCANSCHEDULE: "1h"
+      ND_LOGLEVEL: "info"
+    volumes:
+      - ./data:/data
+      - ${MUSIC_DIR:-./music}:/music:ro
