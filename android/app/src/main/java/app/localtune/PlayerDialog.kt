@@ -15,7 +15,9 @@ import android.net.Uri
 import android.view.WindowManager
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -38,6 +40,10 @@ class PlayerDialog(context: Context) :
     private var shownUri: String? = null
     private var dragging = false
     private var favorite = false
+    private val night = Color.parseColor("#1D0F47")
+    private val halo = GradientDrawable().apply {
+        gradientType = GradientDrawable.RADIAL_GRADIENT
+    }
 
     private lateinit var art: ImageView
     private lateinit var songTitle: TextView
@@ -107,16 +113,27 @@ class PlayerDialog(context: Context) :
         repeat = key("repeat") { SpotifyPlayer.withRemote(context) { it.playerApi.toggleRepeat() } }
         heart = key("heart") { toggleFavorite() }.apply { visibility = View.GONE }
 
-        play.background = glass(44)
+        // Bouton principal : disque blanc, icône sombre.
+        play.background = oval(Color.WHITE)
+        play.setImageDrawable(Icon("play", night))
+        play.setPadding(dp(24), dp(24), dp(24), dp(24))
         listOf(previous, next).forEach { it.setPadding(dp(14), dp(18), dp(14), dp(18)) }
-        bar.progressTintList = android.content.res.ColorStateList.valueOf(accent)
-        bar.thumbTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#9BF0F7"))
+        bar.progressDrawable = track()
+        bar.thumb = oval(Color.WHITE).apply { setSize(dp(14), dp(14)) }
+        bar.splitTrack = false
 
         val page = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(10), dp(22), dp(20))
-            addView(text("⌄  Fermer", 15f).apply { setOnClickListener { dismiss() } })
+            addView(text("Fermer", 15f).apply { setOnClickListener { dismiss() } })
             addView(FrameLayout(context).apply {
+                background = halo
+                setPadding(dp(18), dp(18), dp(18), dp(18))
+                // Le rayon du halo suit la taille réelle du cadre.
+                addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
+                    halo.gradientRadius = maxOf(1, maxOf(r - l, b - t)) * 0.6f
+                }
+                tintHalo(SpotifyPlayer.art)
                 addView(art, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
             }, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(LinearLayout(context).apply {
@@ -187,7 +204,7 @@ class PlayerDialog(context: Context) :
         val track = state.track ?: return
         songTitle.text = track.name
         artist.text = track.artist.name
-        play.setImageDrawable(Icon(if (state.isPaused) "play" else "pause", accent))
+        play.setImageDrawable(Icon(if (state.isPaused) "play" else "pause", night))
         shuffle.alpha = if (state.playbackOptions.isShuffling) 1f else 0.4f
         repeat.alpha = if (state.playbackOptions.repeatMode == 0) 0.4f else 1f
         repeat.setImageDrawable(Icon(if (state.playbackOptions.repeatMode == 1) "repeat1" else "repeat", accent))
@@ -202,6 +219,7 @@ class PlayerDialog(context: Context) :
             remote.imagesApi.getImage(track.imageUri).setResultCallback { image ->
                 if (shownUri == track.uri) {
                     art.setImageBitmap(rounded(image))
+                    tintHalo(image)
                     art.alpha = 0f
                     art.animate().alpha(1f).setDuration(450).start()
                 }
@@ -214,6 +232,41 @@ class PlayerDialog(context: Context) :
                 }
             }
         }
+    }
+
+    /** Halo de la couleur moyenne de la pochette, rose par défaut. */
+    private fun tintHalo(cover: Bitmap?) {
+        var color = accent
+        if (cover != null) {
+            val hsv = FloatArray(3)
+            Color.colorToHSV(Bitmap.createScaledBitmap(cover, 1, 1, true).getPixel(0, 0), hsv)
+            if (hsv[1] > 0.12f) hsv[1] = (hsv[1] * 1.5f).coerceAtMost(0.95f)
+            hsv[2] = hsv[2].coerceIn(0.7f, 1f)
+            color = Color.HSVToColor(hsv)
+        }
+        val rgb = color and 0x00FFFFFF
+        halo.colors = intArrayOf(rgb or (0xB0 shl 24), rgb or (0x50 shl 24), rgb)
+    }
+
+    /** Barre de progression en dégradé rose vers turquoise. */
+    private fun track(): LayerDrawable {
+        fun pill(vararg colors: Int) = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT, colors).apply { cornerRadius = dp(3).toFloat() }
+        val done = pill(accent, Color.parseColor("#9BF0F7"))
+        return LayerDrawable(arrayOf(pill(0x33FFFFFF, 0x33FFFFFF),
+            ClipDrawable(done, Gravity.START, ClipDrawable.HORIZONTAL))).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+            for (i in 0..1) {
+                setLayerHeight(i, dp(6))
+                setLayerGravity(i, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL)
+            }
+        }
+    }
+
+    private fun oval(color: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(color)
     }
 
     private fun rounded(image: Bitmap): Bitmap {
